@@ -7,7 +7,6 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>Asistencia · Fénrix</title>
-<!-- Molde de Fénrix: asistencia y fotos. Aquí no hay nombres, datos ni fotos. La lista llega en el enlace, después del «#»; las fotos van directo al Drive de Fénrix. -->
 <style>
 :root{--bg:#f2f5fa;--box:#fff;--ink:#172238;--soft:#5b6878;--line:#cfd7e2;--btn:#fff;--on:#172238;--onInk:#fff;--blue:#1d4ed8;--blueBg:#dbe7ff;--hot:#b86100;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#10141d;--box:#1b2432;--ink:#e8edf5;--soft:#aab6c8;--line:#3b475a;--btn:#252e3d;--on:#e8edf5;--onInk:#19212e;--blue:#8db9ef;--blueBg:#24415f;--hot:#f5ac58;color-scheme:dark}}
@@ -57,88 +56,6 @@ footer{position:fixed;inset:auto 0 0;padding:11px 14px calc(12px + env(safe-area
 </div>
 </main>
 <footer id="foot" hidden><div><span id="sum" role="status"></span><button id="go" type="button">Continuar</button><small>Se abre un formulario de Google ya lleno. Ahí pulsa «Enviar».</small></div></footer>
-<script>
-(async()=>{
-'use strict';
-const $=id=>document.getElementById(id),el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
-const clean=v=>String(v||'').replace(/[·\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
-const stop=(t,p)=>{$('title').textContent=t;$('sub').textContent=p;};
-// Si llega otro enlace en la misma pestaña, se empieza de nuevo con esa lista.
-addEventListener('hashchange',()=>location.reload());
-const hash=location.hash.slice(1);
-if(!hash)return stop('Asistencia','Abre el enlace que te mandaron para ver la lista del evento.');
-if(typeof DecompressionStream==='undefined')return stop('Navegador antiguo','Actualiza tu navegador, o abre el enlace en Chrome.');
-let ev,title,date,path,q,people,box=null;
-try{
- const s=atob(hash.replace(/-/g,'+').replace(/_/g,'/')),b=Uint8Array.from(s,c=>c.charCodeAt(0));
- const d=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
- const goodBox=b=>Array.isArray(b)&&/^[\w-]{20,}$/.test(b[0])&&typeof b[1]==='string'&&/^[\w-]{43}$/.test(b[2]);
- if(d[0]===2){if(!goodBox(d.slice(1)))throw 0;return album(d.slice(1));}
- [,ev,title,date,path,q,people]=d;if(goodBox(d[7]))box=d[7];
- if(d[0]!==1||!/^EV-\d+$/.test(ev)||!/^d\/(e\/)?[\w-]+$/.test(path)||q.length!==3||!q.every(x=>/^\d+$/.test(x))||!Array.isArray(people)||!people.length)throw 0;
-}catch{return stop('El enlace está incompleto','Pide que te lo manden otra vez y ábrelo tocándolo.');}
-// ---- Fotos: van por partes al programa de Fénrix; si se corta, sigue desde donde quedó. ----
-function album(b){
- const t=JSON.parse(b[1]),w=String(t[3]).split('-').map(Number),until=new Date(t[4]);document.title='Fotos · '+t[2];$('title').textContent=t[2];
- if(Date.now()>t[4]){$('sub').textContent='Ya se cerró la subida de fotos de este evento.';ask(b,{do:'info'}).catch(()=>{});return;}
- $('sub').textContent=[w[0]?new Date(w[0],w[1]-1,w[2]).toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'}):'','Puedes subir hasta el '+until.toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(' · ')+'.';
- $('album').hidden=false;const up=uploader(b,$('queue'),()=>$('by').value,s=>{$('up').textContent=!s.all?'':s.busy?'Subiendo '+(s.ok+1)+' de '+s.all+'. No cierres esta página.':s.bad?s.ok+' listos · '+s.bad+' con problema':'✓ Listo, llegaron '+s.ok+'. ¡Gracias!';});
- $('files').onchange=()=>{up.add($('files').files);$('files').value='';};
- ask(b,{do:'info'}).then(r=>{if(/^https:\/\/drive\.google\.com\//.test(r.ver)){$('see').href=r.ver;$('see').hidden=false;}}).catch(()=>{});
-}
-async function ask(b,body){let r;try{r=await (await fetch('https://script.google.com/macros/s/'+b[0]+'/exec',{method:'POST',credentials:'omit',body:JSON.stringify({t:b[1],s:b[2],...body})})).json();}catch{throw Object.assign(Error('Se cortó la conexión.'),{again:true});}if(!r.ok)throw Object.assign(Error(r.error||'No se pudo.'),{again:!r.fin&&r.error==='No se pudo. Vuelve a intentarlo.',fin:r.fin});return r;}
-function uploader(b,host,who,report,max=60){
- const PART=6*1048576,wait=ms=>new Promise(r=>setTimeout(r,ms)),all=[];let busy=false,lock=null;
- const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(Error('No se pudo leer ese archivo.'));r.readAsDataURL(blob);});
- const state=()=>({all:all.length,ok:all.filter(x=>x.s==='ok').length,bad:all.filter(x=>x.s==='bad').length,busy});
- function draw(x,text){x.box.className='f '+(x.s==='ok'?'ok':x.s==='bad'?'bad':'');x.bar.value=x.sent/x.file.size||0;x.bar.hidden=x.s!=='go';x.say.textContent=text;x.retry.hidden=x.s!=='bad'||x.fin;report(state());}
- async function send(x){
-  x.s='go';const f=x.file,type=f.type||(/\.(mov|mp4|m4v|3gp)$/i.test(f.name)?'video/mp4':/\.(heic|heif)$/i.test(f.name)?'image/heic':'');let id='',at=0,fails=0;draw(x,'Subiendo…');
-  for(;;){try{
-    const data=await b64(f.slice(at,at+PART)),r=id?await ask(b,{do:'seguir',id,desde:at,datos:data}):await ask(b,{do:'empezar',nombre:f.name,tipo:type,peso:f.size,quien:who(),datos:data});id=r.id||id;fails=0;at=x.sent=r.van;
-    if(r.listo){x.s='ok';draw(x,'✓ Llegó');return;}draw(x,'Subiendo… '+Math.floor(at/f.size*100)+' %');
-   }catch(e){if(!e.again||++fails>5){x.s='bad';x.fin=!!e.fin;draw(x,e.message);return;}draw(x,'Sin conexión. Reintentando…');await wait(1500*fails);
-    // Si la primera parte no confirmó, se empieza de nuevo; si ya había empezado, se pregunta hasta dónde llegó.
-    if(id)try{const r=await ask(b,{do:'donde',id});if(r.listo){x.s='ok';draw(x,'✓ Llegó');return;}at=x.sent=r.van;}catch{}}}
- }
- async function run(){if(busy)return;busy=true;try{lock=await navigator.wakeLock?.request('screen');}catch{}for(let x;x=all.find(x=>x.s==='wait');)await send(x);busy=false;try{lock?.release();}catch{}report(state());}
- addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
- return {add(files){for(const file of files){if(all.length>=max)break;const x={file,s:'wait',sent:0,box:el('div',null,'f'),bar:el('progress'),say:el('span'),retry:el('button','Intentar otra vez')};x.bar.setAttribute('aria-label','Avance de '+file.name);x.retry.type='button';x.retry.onclick=()=>{x.s='wait';x.sent=0;draw(x,'En espera');run();};x.box.append(el('b',file.name),x.bar,x.say,x.retry);host.append(x.box);all.push(x);draw(x,'En espera');}run();},state};
-}
-// El avance queda solo en esta pestaña del celular, por si se cierra la pantalla.
-const KEY='fenrix-asistencia:'+hash.length+':'+hash.slice(0,40)+hash.slice(-40);
-let st={m:people.map(()=>({s:'si',a:false,c:false,w:''})),x:[],me:''};
-try{const o=JSON.parse(sessionStorage.getItem(KEY));if(o?.m?.length===people.length)st=o;}catch{}
-const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(st));}catch{}};
-const [y,mo,da]=String(date).split('-').map(Number),when=y?new Date(y,mo-1,da).toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'}):'';
-document.title='Asistencia · '+title;$('title').textContent=title;$('sub').textContent=[when,people.length+(people.length===1?' persona':' personas')].filter(Boolean).join(' · ')+'. Todos están como «Asistió»: toca a quien no fue.';
-const btn=(t,on,fn,c)=>{const b=el('button',t,c);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=fn;return b;};
-function tile(i){
- const [,name]=people[i],m=st.m[i],no=m.s==='no',box=el('div',null,'t '+(no?m.a?'av':'no':'si'));box.id='p'+i;
- const redo=focus=>{save();const n=tile(i);$('p'+i).replaceWith(n);total();(focus?n.querySelector(focus):null)?.focus();};
- const n=el('button',null,'n');n.type='button';n.append(el('span',no?m.a?'🟡':'🔴':'🟢'),el('i',(i+1)+'.'),el('b',name),el('small',no?'No asistió':'Asistió'));n.setAttribute('aria-label',name+': '+(no?'no asistió':'asistió')+'. Tocar para cambiar');n.onclick=()=>{m.s=no?'si':'no';redo('.n');};box.append(n);
- if(no){const o=el('div',null,'o');o.append(btn('No avisó',!m.a,()=>{m.a=false;redo('.o button');}),btn('Avisó',m.a,()=>{m.a=true;redo('.o button:nth-child(2)');}),btn('⇄ Cambio',m.c,()=>{m.c=!m.c;redo(m.c?'input':'.c');},'c'));box.append(o);
-  if(m.c){const l=el('label','¿Quién vino en su lugar? Nombre y apellido, o apodo'),f=el('input');f.maxLength=60;f.value=m.w;f.autocomplete='off';f.oninput=()=>{m.w=f.value;save();};l.append(f);box.append(l);}}
- return box;
-}
-$('list').replaceChildren(...people.map((_,i)=>tile(i)));
-function extras(focus){$('extra').replaceChildren(...st.x.map((v,i)=>{const l=el('label','Vino sin estar en la lista: nombre y apellido, o apodo'),f=el('input');f.maxLength=60;f.value=v;f.autocomplete='off';f.oninput=()=>{st.x[i]=f.value;save();};l.append(f);return l;}));if(focus)$('extra').lastChild?.querySelector('input').focus();}
-extras();$('add').onclick=()=>{if(st.x.length<20)st.x.push('');extras(true);save();};
-let shots=null;st.p=st.p||0;
-if(box){const h=$('photo'),l=el('label',null,'pick soft'),i=el('input'),s=el('span'),q=el('div'),say=()=>{s.textContent=st.p?'📷 Agregar otra foto':'📷 Foto de todos los que fueron (opcional)';};i.type='file';i.accept='image/*';l.append(s,i);h.append(l,q);h.hidden=false;say();let had=st.p;shots=uploader(box,q,()=>'',x=>{st.p=had+x.ok;save();say();},5);i.onchange=()=>{shots.add(i.files);i.value='';};}
-$('me').value=st.me;$('me').oninput=()=>{st.me=$('me').value;save();};
-function total(){const no=st.m.filter(m=>m.s==='no').length;$('sum').textContent='Asistieron '+(people.length-no)+' · No asistieron '+no;}
-total();$('end').hidden=$('foot').hidden=false;
-$('go').onclick=()=>{
- if(shots?.state().busy){$('sum').textContent='Espera: la foto todavía se está subiendo.';return;}
- const lack=st.m.findIndex(m=>m.s==='no'&&m.c&&!clean(m.w));if(lack>=0){const f=$('p'+lack).querySelector('input');f.placeholder='Escribe quién vino, o quita «Cambio»';f.scrollIntoView({block:'center'});f.focus();return;}
- const lines=people.map(([code,name],i)=>{const m=st.m[i],no=m.s==='no';return [code?'FNX-'+String(code).padStart(3,'0'):clean(name),no?m.a?'avisó':'no avisó':'asistió',no&&m.c?'cambio: '+clean(m.w):''].filter(Boolean).join(' · ');});
- for(const v of st.x)if(clean(v))lines.push('Además vino: '+clean(v));
- if(st.p)lines.push('Fotos de asistencia: '+st.p);
- const u=new URL('https://docs.google.com/forms/'+path+'/viewform');u.searchParams.set('usp','pp_url');u.searchParams.set('entry.'+q[0],[ev,clean(title),String(date).split('-').reverse().slice(0,2).join('-')].filter(Boolean).join(' · '));u.searchParams.set('entry.'+q[1],lines.join('\n'));u.searchParams.set('entry.'+q[2],clean(st.me)||'Sin nombre');
- location.href=u.href;
-};
-})();
-</script>
+<script>(async()=>{"use strict";const e=e=>document.getElementById(e),t=(e,t,n)=>{const o=document.createElement(e);return null!=t&&(o.textContent=t),n&&(o.className=n),o},n=e=>String(e||"").replace(/[·\r\n]+/g," ").replace(/\s+/g," ").trim().slice(0,60),o=(t,n)=>{e("title").textContent=t,e("sub").textContent=n};addEventListener("hashchange",()=>location.reload());const a=location.hash.slice(1);if(!a)return o("Asistencia","Abre el enlace que te mandaron para ver la lista del evento.");if("undefined"==typeof DecompressionStream)return o("Navegador antiguo","Actualiza tu navegador, o abre el enlace en Chrome.");let s,i,r,l,c,d,u=null;try{const t=atob(a.replace(/-/g,"+").replace(/_/g,"/")),n=Uint8Array.from(t,e=>e.charCodeAt(0)),o=JSON.parse(await new Response(new Blob([n]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()),f=e=>Array.isArray(e)&&/^[\w-]{20,}$/.test(e[0])&&"string"==typeof e[1]&&/^[\w-]{43}$/.test(e[2]);if(2===o[0]){if(!f(o.slice(1)))throw 0;return function(t){const n=JSON.parse(t[1]),o=String(n[3]).split("-").map(Number),a=new Date(n[4]);if(document.title="Fotos · "+n[2],e("title").textContent=n[2],Date.now()>n[4])return e("sub").textContent="Ya se cerró la subida de fotos de este evento.",void p(t,{do:"info"}).catch(()=>{});e("sub").textContent=[o[0]?new Date(o[0],o[1]-1,o[2]).toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long"}):"","Puedes subir hasta el "+a.toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long"})].filter(Boolean).join(" · ")+".",e("album").hidden=!1;const s=m(t,e("queue"),()=>e("by").value,t=>{e("up").textContent=t.all?t.busy?"Subiendo "+(t.ok+1)+" de "+t.all+". No cierres esta página.":t.bad?t.ok+" listos · "+t.bad+" con problema":"✓ Listo, llegaron "+t.ok+". ¡Gracias!":""});e("files").onchange=()=>{s.add(e("files").files),e("files").value=""},p(t,{do:"info"}).then(t=>{/^https:\/\/drive\.google\.com\//.test(t.ver)&&(e("see").href=t.ver,e("see").hidden=!1)}).catch(()=>{})}(o.slice(1))}if([,s,i,r,l,c,d]=o,f(o[7])&&(u=o[7]),!(1===o[0]&&/^EV-\d+$/.test(s)&&/^d\/(e\/)?[\w-]+$/.test(l)&&3===c.length&&c.every(e=>/^\d+$/.test(e))&&Array.isArray(d)&&d.length))throw 0}catch{return o("El enlace está incompleto","Pide que te lo manden otra vez y ábrelo tocándolo.")}async function p(e,t){let n;try{n=await(await fetch("https://script.google.com/macros/s/"+e[0]+"/exec",{method:"POST",credentials:"omit",body:JSON.stringify({t:e[1],s:e[2],...t})})).json()}catch{throw Object.assign(Error("Se cortó la conexión."),{again:!0})}if(!n.ok)throw Object.assign(Error(n.error||"No se pudo."),{again:!n.fin&&"No se pudo. Vuelve a intentarlo."===n.error,fin:n.fin});return n}function m(e,n,o,a,s=60){const i=e=>new Promise(t=>setTimeout(t,e)),r=[];let l=!1,c=null;const d=e=>new Promise((t,n)=>{const o=new FileReader;o.onload=()=>t(String(o.result).split(",")[1]||""),o.onerror=()=>n(Error("No se pudo leer ese archivo.")),o.readAsDataURL(e)}),u=()=>({all:r.length,ok:r.filter(e=>"ok"===e.s).length,bad:r.filter(e=>"bad"===e.s).length,busy:l});function m(e,t){e.box.className="f "+("ok"===e.s?"ok":"bad"===e.s?"bad":""),e.bar.value=e.sent/e.file.size||0,e.bar.hidden="go"!==e.s,e.say.textContent=t,e.retry.hidden="bad"!==e.s||e.fin,a(u())}async function f(t){t.s="go";const n=t.file,a=n.type||(/\.(mov|mp4|m4v|3gp)$/i.test(n.name)?"video/mp4":/\.(heic|heif)$/i.test(n.name)?"image/heic":"");let s="",r=0,l=0;for(m(t,"Subiendo…");;)try{const i=await d(n.slice(r,r+6291456)),c=s?await p(e,{do:"seguir",id:s,desde:r,datos:i}):await p(e,{do:"empezar",nombre:n.name,tipo:a,peso:n.size,quien:o(),datos:i});if(s=c.id||s,l=0,r=t.sent=c.van,c.listo)return t.s="ok",void m(t,"✓ Llegó");m(t,"Subiendo… "+Math.floor(r/n.size*100)+" %")}catch(n){if(!n.again||++l>5)return t.s="bad",t.fin=!!n.fin,void m(t,n.message);if(m(t,"Sin conexión. Reintentando…"),await i(1500*l),s)try{const n=await p(e,{do:"donde",id:s});if(n.listo)return t.s="ok",void m(t,"✓ Llegó");r=t.sent=n.van}catch{}}}async function h(){if(!l){l=!0;try{c=await(navigator.wakeLock?.request("screen"))}catch{}for(let e;e=r.find(e=>"wait"===e.s);)await f(e);l=!1;try{c?.release()}catch{}a(u())}}return addEventListener("beforeunload",e=>{l&&e.preventDefault()}),{add(e){for(const o of e){if(r.length>=s)break;const e={file:o,s:"wait",sent:0,box:t("div",null,"f"),bar:t("progress"),say:t("span"),retry:t("button","Intentar otra vez")};e.bar.setAttribute("aria-label","Avance de "+o.name),e.retry.type="button",e.retry.onclick=()=>{e.s="wait",e.sent=0,m(e,"En espera"),h()},e.box.append(t("b",o.name),e.bar,e.say,e.retry),n.append(e.box),r.push(e),m(e,"En espera")}h()},state:u}}const f="fenrix-asistencia:"+a.length+":"+a.slice(0,40)+a.slice(-40);let h={m:d.map(()=>({s:"si",a:!1,c:!1,w:""})),x:[],me:""};try{const e=JSON.parse(sessionStorage.getItem(f));e?.m?.length===d.length&&(h=e)}catch{}const g=()=>{try{sessionStorage.setItem(f,JSON.stringify(h))}catch{}},[b,y,v]=String(r).split("-").map(Number),w=b?new Date(b,y-1,v).toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long"}):"";document.title="Asistencia · "+i,e("title").textContent=i,e("sub").textContent=[w,d.length+(1===d.length?" persona":" personas")].filter(Boolean).join(" · ")+". Todos están como «Asistió»: toca a quien no fue.";const x=(e,n,o,a)=>{const s=t("button",e,a);return s.type="button",s.setAttribute("aria-pressed",String(n)),s.onclick=o,s};function S(n){const[,o]=d[n],a=h.m[n],s="no"===a.s,i=t("div",null,"t "+(s?a.a?"av":"no":"si"));i.id="p"+n;const r=t=>{g();const o=S(n);e("p"+n).replaceWith(o),C(),(t?o.querySelector(t):null)?.focus()},l=t("button",null,"n");if(l.type="button",l.append(t("span",s?a.a?"🟡":"🔴":"🟢"),t("i",n+1+"."),t("b",o),t("small",s?"No asistió":"Asistió")),l.setAttribute("aria-label",o+": "+(s?"no asistió":"asistió")+". Tocar para cambiar"),l.onclick=()=>{a.s=s?"si":"no",r(".n")},i.append(l),s){const e=t("div",null,"o");if(e.append(x("No avisó",!a.a,()=>{a.a=!1,r(".o button")}),x("Avisó",a.a,()=>{a.a=!0,r(".o button:nth-child(2)")}),x("⇄ Cambio",a.c,()=>{a.c=!a.c,r(a.c?"input":".c")},"c")),i.append(e),a.c){const e=t("label","¿Quién vino en su lugar? Nombre y apellido, o apodo"),n=t("input");n.maxLength=60,n.value=a.w,n.autocomplete="off",n.oninput=()=>{a.w=n.value,g()},e.append(n),i.append(e)}}return i}function k(n){e("extra").replaceChildren(...h.x.map((e,n)=>{const o=t("label","Vino sin estar en la lista: nombre y apellido, o apodo"),a=t("input");return a.maxLength=60,a.value=e,a.autocomplete="off",a.oninput=()=>{h.x[n]=a.value,g()},o.append(a),o})),n&&e("extra").lastChild?.querySelector("input").focus()}e("list").replaceChildren(...d.map((e,t)=>S(t))),k(),e("add").onclick=()=>{h.x.length<20&&h.x.push(""),k(!0),g()};let A=null;if(h.p=h.p||0,u){const n=e("photo"),o=t("label",null,"pick soft"),a=t("input"),s=t("span"),i=t("div"),r=()=>{s.textContent=h.p?"📷 Agregar otra foto":"📷 Foto de todos los que fueron (opcional)"};a.type="file",a.accept="image/*",o.append(s,a),n.append(o,i),n.hidden=!1,r();let l=h.p;A=m(u,i,()=>"",e=>{h.p=l+e.ok,g(),r()},5),a.onchange=()=>{A.add(a.files),a.value=""}}function C(){const t=h.m.filter(e=>"no"===e.s).length;e("sum").textContent="Asistieron "+(d.length-t)+" · No asistieron "+t}e("me").value=h.me,e("me").oninput=()=>{h.me=e("me").value,g()},C(),e("end").hidden=e("foot").hidden=!1,e("go").onclick=()=>{if(A?.state().busy)return void(e("sum").textContent="Espera: la foto todavía se está subiendo.");const t=h.m.findIndex(e=>"no"===e.s&&e.c&&!n(e.w));if(t>=0){const n=e("p"+t).querySelector("input");return n.placeholder="Escribe quién vino, o quita «Cambio»",n.scrollIntoView({block:"center"}),void n.focus()}const o=d.map(([e,t],o)=>{const a=h.m[o],s="no"===a.s;return[e?"FNX-"+String(e).padStart(3,"0"):n(t),s?a.a?"avisó":"no avisó":"asistió",s&&a.c?"cambio: "+n(a.w):""].filter(Boolean).join(" · ")});for(const e of h.x)n(e)&&o.push("Además vino: "+n(e));h.p&&o.push("Fotos de asistencia: "+h.p);const a=new URL("https://docs.google.com/forms/"+l+"/viewform");a.searchParams.set("usp","pp_url"),a.searchParams.set("entry."+c[0],[s,n(i),String(r).split("-").reverse().slice(0,2).join("-")].filter(Boolean).join(" · ")),a.searchParams.set("entry."+c[1],o.join("\n")),a.searchParams.set("entry."+c[2],n(h.me)||"Sin nombre"),location.href=a.href}})();</script>
 </body>
 </html>
