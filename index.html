@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>Asistencia · Fénrix</title>
-<!-- Molde de la asistencia de Fénrix. Aquí no hay nombres ni datos: llegan en el enlace, después del «#», y no se guardan. -->
+<!-- Molde de Fénrix: asistencia y fotos. Aquí no hay nombres, datos ni fotos. La lista llega en el enlace, después del «#»; las fotos van directo al Drive de Fénrix. -->
 <style>
 :root{--bg:#f2f5fa;--box:#fff;--ink:#172238;--soft:#5b6878;--line:#cfd7e2;--btn:#fff;--on:#172238;--onInk:#fff;--blue:#1d4ed8;--blueBg:#dbe7ff;--hot:#b86100;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#10141d;--box:#1b2432;--ink:#e8edf5;--soft:#aab6c8;--line:#3b475a;--btn:#252e3d;--on:#e8edf5;--onInk:#19212e;--blue:#8db9ef;--blueBg:#24415f;--hot:#f5ac58;color-scheme:dark}}
@@ -26,6 +26,11 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 .o button[aria-pressed=true]{background:var(--on);color:var(--onInk);border-color:var(--on);font-weight:650}.o .c[aria-pressed=true]{background:var(--blueBg);color:var(--blue);border-color:var(--blue)}
 label{display:block;margin-top:9px;font-size:14px;color:var(--soft)}input{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--btn);color:var(--ink);font-size:16px}
 .more{width:100%;min-height:46px;margin-top:6px;border:1px dashed var(--line);border-radius:12px;background:none;color:var(--blue);font-weight:650}
+.pick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:10px;border:0;border-radius:12px;background:#f5ac58;color:#22180e;font-weight:750;font-size:17px;cursor:pointer}.pick.soft{border:1px solid var(--line);background:var(--box);color:var(--ink);font-size:16px;font-weight:650}
+.pick:focus-within{outline:3px solid var(--blue);outline-offset:2px}.pick input{position:absolute;width:1px;min-height:0;height:1px;padding:0;opacity:0}
+.f{border:1px solid var(--line);border-radius:12px;background:var(--box);padding:9px 12px;margin-top:8px}.f b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f span{font-size:13px;color:var(--soft)}.f.bad{border-color:#c25555}.f.ok{border-color:#3f8f66}
+.f progress{display:block;width:100%;height:8px;margin:6px 0 4px;accent-color:#3f8f66}.f button{min-height:38px;margin-top:6px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--btn)}
+.see{display:block;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;text-align:center;color:var(--blue);font-weight:650}
 footer{position:fixed;inset:auto 0 0;padding:11px 14px calc(12px + env(safe-area-inset-bottom));background:var(--box);border-top:1px solid var(--line)}footer>div{max-width:612px;margin:auto}
 #go{width:100%;min-height:50px;border:0;border-radius:12px;background:#f5ac58;color:#22180e;font-weight:750;font-size:17px}#sum{display:block;margin-bottom:7px;font-weight:650}footer small{display:block;margin-top:6px;color:var(--soft);font-size:13px;text-align:center}
 </style>
@@ -39,7 +44,16 @@ footer{position:fixed;inset:auto 0 0;padding:11px 14px calc(12px + env(safe-area
 <div id="end" hidden>
 <div id="extra"></div>
 <button class="more" id="add" type="button">＋ Vino alguien que no está en la lista</button>
+<div id="photo" hidden></div>
 <label for="me">Tu nombre<input id="me" maxlength="60" autocomplete="name"></label>
+</div>
+<div id="album" hidden>
+<label for="by">Tu nombre (opcional)<input id="by" maxlength="30" autocomplete="name"></label>
+<label class="pick"><span>📸 Elegir fotos y videos</span><input id="files" type="file" accept="image/*,video/*" multiple></label>
+<div id="up" aria-live="polite"></div>
+<div id="queue"></div>
+<a class="see" id="see" hidden target="_blank" rel="noopener noreferrer">Ver las fotos del evento ↗</a>
+<p style="margin-top:16px;font-size:14px">Llegan al Drive de Fénrix y pueden salir en su Instagram o TikTok. Fotos de hasta 40 MB y videos de hasta 500 MB.</p>
 </div>
 </main>
 <footer id="foot" hidden><div><span id="sum" role="status"></span><button id="go" type="button">Continuar</button><small>Se abre un formulario de Google ya lleno. Ahí pulsa «Enviar».</small></div></footer>
@@ -54,13 +68,43 @@ addEventListener('hashchange',()=>location.reload());
 const hash=location.hash.slice(1);
 if(!hash)return stop('Asistencia','Abre el enlace que te mandaron para ver la lista del evento.');
 if(typeof DecompressionStream==='undefined')return stop('Navegador antiguo','Actualiza tu navegador, o abre el enlace en Chrome.');
-let ev,title,date,path,q,people;
+let ev,title,date,path,q,people,box=null;
 try{
  const s=atob(hash.replace(/-/g,'+').replace(/_/g,'/')),b=Uint8Array.from(s,c=>c.charCodeAt(0));
  const d=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
- [,ev,title,date,path,q,people]=d;
+ const goodBox=b=>Array.isArray(b)&&/^[\w-]{20,}$/.test(b[0])&&typeof b[1]==='string'&&/^[\w-]{43}$/.test(b[2]);
+ if(d[0]===2){if(!goodBox(d.slice(1)))throw 0;return album(d.slice(1));}
+ [,ev,title,date,path,q,people]=d;if(goodBox(d[7]))box=d[7];
  if(d[0]!==1||!/^EV-\d+$/.test(ev)||!/^d\/(e\/)?[\w-]+$/.test(path)||q.length!==3||!q.every(x=>/^\d+$/.test(x))||!Array.isArray(people)||!people.length)throw 0;
 }catch{return stop('El enlace está incompleto','Pide que te lo manden otra vez y ábrelo tocándolo.');}
+// ---- Fotos: van por partes al programa de Fénrix; si se corta, sigue desde donde quedó. ----
+function album(b){
+ const t=JSON.parse(b[1]),w=String(t[3]).split('-').map(Number),until=new Date(t[4]);document.title='Fotos · '+t[2];$('title').textContent=t[2];
+ if(Date.now()>t[4]){$('sub').textContent='Ya se cerró la subida de fotos de este evento.';ask(b,{do:'info'}).catch(()=>{});return;}
+ $('sub').textContent=[w[0]?new Date(w[0],w[1]-1,w[2]).toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'}):'','Puedes subir hasta el '+until.toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'})].filter(Boolean).join(' · ')+'.';
+ $('album').hidden=false;const up=uploader(b,$('queue'),()=>$('by').value,s=>{$('up').textContent=!s.all?'':s.busy?'Subiendo '+(s.ok+1)+' de '+s.all+'. No cierres esta página.':s.bad?s.ok+' listos · '+s.bad+' con problema':'✓ Listo, llegaron '+s.ok+'. ¡Gracias!';});
+ $('files').onchange=()=>{up.add($('files').files);$('files').value='';};
+ ask(b,{do:'info'}).then(r=>{if(/^https:\/\/drive\.google\.com\//.test(r.ver)){$('see').href=r.ver;$('see').hidden=false;}}).catch(()=>{});
+}
+async function ask(b,body){let r;try{r=await (await fetch('https://script.google.com/macros/s/'+b[0]+'/exec',{method:'POST',credentials:'omit',body:JSON.stringify({t:b[1],s:b[2],...body})})).json();}catch{throw Object.assign(Error('Se cortó la conexión.'),{again:true});}if(!r.ok)throw Object.assign(Error(r.error||'No se pudo.'),{again:!r.fin&&r.error==='No se pudo. Vuelve a intentarlo.',fin:r.fin});return r;}
+function uploader(b,host,who,report,max=60){
+ const PART=6*1048576,wait=ms=>new Promise(r=>setTimeout(r,ms)),all=[];let busy=false,lock=null;
+ const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(Error('No se pudo leer ese archivo.'));r.readAsDataURL(blob);});
+ const state=()=>({all:all.length,ok:all.filter(x=>x.s==='ok').length,bad:all.filter(x=>x.s==='bad').length,busy});
+ function draw(x,text){x.box.className='f '+(x.s==='ok'?'ok':x.s==='bad'?'bad':'');x.bar.value=x.sent/x.file.size||0;x.bar.hidden=x.s!=='go';x.say.textContent=text;x.retry.hidden=x.s!=='bad'||x.fin;report(state());}
+ async function send(x){
+  x.s='go';const f=x.file,type=f.type||(/\.(mov|mp4|m4v|3gp)$/i.test(f.name)?'video/mp4':/\.(heic|heif)$/i.test(f.name)?'image/heic':'');let id='',at=0,fails=0;draw(x,'Subiendo…');
+  for(;;){try{
+    const data=await b64(f.slice(at,at+PART)),r=id?await ask(b,{do:'seguir',id,desde:at,datos:data}):await ask(b,{do:'empezar',nombre:f.name,tipo:type,peso:f.size,quien:who(),datos:data});id=r.id||id;fails=0;at=x.sent=r.van;
+    if(r.listo){x.s='ok';draw(x,'✓ Llegó');return;}draw(x,'Subiendo… '+Math.floor(at/f.size*100)+' %');
+   }catch(e){if(!e.again||++fails>5){x.s='bad';x.fin=!!e.fin;draw(x,e.message);return;}draw(x,'Sin conexión. Reintentando…');await wait(1500*fails);
+    // Si la primera parte no confirmó, se empieza de nuevo; si ya había empezado, se pregunta hasta dónde llegó.
+    if(id)try{const r=await ask(b,{do:'donde',id});if(r.listo){x.s='ok';draw(x,'✓ Llegó');return;}at=x.sent=r.van;}catch{}}}
+ }
+ async function run(){if(busy)return;busy=true;try{lock=await navigator.wakeLock?.request('screen');}catch{}for(let x;x=all.find(x=>x.s==='wait');)await send(x);busy=false;try{lock?.release();}catch{}report(state());}
+ addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
+ return {add(files){for(const file of files){if(all.length>=max)break;const x={file,s:'wait',sent:0,box:el('div',null,'f'),bar:el('progress'),say:el('span'),retry:el('button','Intentar otra vez')};x.bar.setAttribute('aria-label','Avance de '+file.name);x.retry.type='button';x.retry.onclick=()=>{x.s='wait';x.sent=0;draw(x,'En espera');run();};x.box.append(el('b',file.name),x.bar,x.say,x.retry);host.append(x.box);all.push(x);draw(x,'En espera');}run();},state};
+}
 // El avance queda solo en esta pestaña del celular, por si se cierra la pantalla.
 const KEY='fenrix-asistencia:'+hash.length+':'+hash.slice(0,40)+hash.slice(-40);
 let st={m:people.map(()=>({s:'si',a:false,c:false,w:''})),x:[],me:''};
@@ -80,13 +124,17 @@ function tile(i){
 $('list').replaceChildren(...people.map((_,i)=>tile(i)));
 function extras(focus){$('extra').replaceChildren(...st.x.map((v,i)=>{const l=el('label','Vino sin estar en la lista: nombre y apellido, o apodo'),f=el('input');f.maxLength=60;f.value=v;f.autocomplete='off';f.oninput=()=>{st.x[i]=f.value;save();};l.append(f);return l;}));if(focus)$('extra').lastChild?.querySelector('input').focus();}
 extras();$('add').onclick=()=>{if(st.x.length<20)st.x.push('');extras(true);save();};
+let shots=null;st.p=st.p||0;
+if(box){const h=$('photo'),l=el('label',null,'pick soft'),i=el('input'),s=el('span'),q=el('div'),say=()=>{s.textContent=st.p?'📷 Agregar otra foto':'📷 Foto de todos los que fueron (opcional)';};i.type='file';i.accept='image/*';l.append(s,i);h.append(l,q);h.hidden=false;say();let had=st.p;shots=uploader(box,q,()=>'',x=>{st.p=had+x.ok;save();say();},5);i.onchange=()=>{shots.add(i.files);i.value='';};}
 $('me').value=st.me;$('me').oninput=()=>{st.me=$('me').value;save();};
 function total(){const no=st.m.filter(m=>m.s==='no').length;$('sum').textContent='Asistieron '+(people.length-no)+' · No asistieron '+no;}
 total();$('end').hidden=$('foot').hidden=false;
 $('go').onclick=()=>{
+ if(shots?.state().busy){$('sum').textContent='Espera: la foto todavía se está subiendo.';return;}
  const lack=st.m.findIndex(m=>m.s==='no'&&m.c&&!clean(m.w));if(lack>=0){const f=$('p'+lack).querySelector('input');f.placeholder='Escribe quién vino, o quita «Cambio»';f.scrollIntoView({block:'center'});f.focus();return;}
  const lines=people.map(([code,name],i)=>{const m=st.m[i],no=m.s==='no';return [code?'FNX-'+String(code).padStart(3,'0'):clean(name),no?m.a?'avisó':'no avisó':'asistió',no&&m.c?'cambio: '+clean(m.w):''].filter(Boolean).join(' · ');});
  for(const v of st.x)if(clean(v))lines.push('Además vino: '+clean(v));
+ if(st.p)lines.push('Fotos de asistencia: '+st.p);
  const u=new URL('https://docs.google.com/forms/'+path+'/viewform');u.searchParams.set('usp','pp_url');u.searchParams.set('entry.'+q[0],[ev,clean(title),String(date).split('-').reverse().slice(0,2).join('-')].filter(Boolean).join(' · '));u.searchParams.set('entry.'+q[1],lines.join('\n'));u.searchParams.set('entry.'+q[2],clean(st.me)||'Sin nombre');
  location.href=u.href;
 };
