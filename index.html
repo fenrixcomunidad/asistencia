@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Asistencia · Fénrix</title>
+<!-- Molde de la asistencia de Fénrix. Aquí no hay nombres ni datos: llegan en el enlace, después del «#», y no se guardan. -->
+<style>
+:root{--bg:#f2f5fa;--box:#fff;--ink:#172238;--soft:#5b6878;--line:#cfd7e2;--btn:#fff;--on:#172238;--onInk:#fff;--blue:#1d4ed8;--blueBg:#dbe7ff;--hot:#b86100;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10141d;--box:#1b2432;--ink:#e8edf5;--soft:#aab6c8;--line:#3b475a;--btn:#252e3d;--on:#e8edf5;--onInk:#19212e;--blue:#8db9ef;--blueBg:#24415f;--hot:#f5ac58;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,"Segoe UI",sans-serif}
+main{max-width:640px;margin:auto;padding:18px 14px 150px}
+.brand{font-weight:800;letter-spacing:3px;color:var(--hot);font-size:14px}
+h1{font-size:23px;line-height:1.2;margin:6px 0 2px;overflow-wrap:anywhere}p{margin:0 0 12px;color:var(--soft)}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.t{border:1px solid var(--line);border-radius:12px;background:var(--box);padding:4px 12px 9px;margin-bottom:8px}
+.t.si{border-color:#3f8f66}.t.no{border-color:#c25555}.t.av{border-color:#c2973f}
+.n{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left}
+.n i{font-style:normal;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}.n b{flex:1;min-width:0;overflow-wrap:anywhere}.n small{color:var(--soft);font-size:13px}
+.o{display:flex;gap:6px}.o button{flex:1;min-height:42px;padding:0 4px;border:1px solid var(--line);border-radius:9px;background:var(--btn);font-size:14px}
+.o button[aria-pressed=true]{background:var(--on);color:var(--onInk);border-color:var(--on);font-weight:650}.o .c[aria-pressed=true]{background:var(--blueBg);color:var(--blue);border-color:var(--blue)}
+label{display:block;margin-top:9px;font-size:14px;color:var(--soft)}input{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--btn);color:var(--ink);font-size:16px}
+.more{width:100%;min-height:46px;margin-top:6px;border:1px dashed var(--line);border-radius:12px;background:none;color:var(--blue);font-weight:650}
+footer{position:fixed;inset:auto 0 0;padding:11px 14px calc(12px + env(safe-area-inset-bottom));background:var(--box);border-top:1px solid var(--line)}footer>div{max-width:612px;margin:auto}
+#go{width:100%;min-height:50px;border:0;border-radius:12px;background:#f5ac58;color:#22180e;font-weight:750;font-size:17px}#sum{display:block;margin-bottom:7px;font-weight:650}footer small{display:block;margin-top:6px;color:var(--soft);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">FÉNRIX</div>
+<h1 id="title">Asistencia</h1>
+<p id="sub">Abriendo la lista…</p>
+<div id="list"></div>
+<div id="end" hidden>
+<div id="extra"></div>
+<button class="more" id="add" type="button">＋ Vino alguien que no está en la lista</button>
+<label for="me">Tu nombre<input id="me" maxlength="60" autocomplete="name"></label>
+</div>
+</main>
+<footer id="foot" hidden><div><span id="sum" role="status"></span><button id="go" type="button">Continuar</button><small>Se abre un formulario de Google ya lleno. Ahí pulsa «Enviar».</small></div></footer>
+<script>
+(async()=>{
+'use strict';
+const $=id=>document.getElementById(id),el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
+const clean=v=>String(v||'').replace(/[·\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+const stop=(t,p)=>{$('title').textContent=t;$('sub').textContent=p;};
+// Si llega otro enlace en la misma pestaña, se empieza de nuevo con esa lista.
+addEventListener('hashchange',()=>location.reload());
+const hash=location.hash.slice(1);
+if(!hash)return stop('Asistencia','Abre el enlace que te mandaron para ver la lista del evento.');
+if(typeof DecompressionStream==='undefined')return stop('Navegador antiguo','Actualiza tu navegador, o abre el enlace en Chrome.');
+let ev,title,date,path,q,people;
+try{
+ const s=atob(hash.replace(/-/g,'+').replace(/_/g,'/')),b=Uint8Array.from(s,c=>c.charCodeAt(0));
+ const d=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+ [,ev,title,date,path,q,people]=d;
+ if(d[0]!==1||!/^EV-\d+$/.test(ev)||!/^d\/(e\/)?[\w-]+$/.test(path)||q.length!==3||!q.every(x=>/^\d+$/.test(x))||!Array.isArray(people)||!people.length)throw 0;
+}catch{return stop('El enlace está incompleto','Pide que te lo manden otra vez y ábrelo tocándolo.');}
+// El avance queda solo en esta pestaña del celular, por si se cierra la pantalla.
+const KEY='fenrix-asistencia:'+hash.length+':'+hash.slice(0,40)+hash.slice(-40);
+let st={m:people.map(()=>({s:'si',a:false,c:false,w:''})),x:[],me:''};
+try{const o=JSON.parse(sessionStorage.getItem(KEY));if(o?.m?.length===people.length)st=o;}catch{}
+const save=()=>{try{sessionStorage.setItem(KEY,JSON.stringify(st));}catch{}};
+const [y,mo,da]=String(date).split('-').map(Number),when=y?new Date(y,mo-1,da).toLocaleDateString('es-PE',{weekday:'long',day:'numeric',month:'long'}):'';
+document.title='Asistencia · '+title;$('title').textContent=title;$('sub').textContent=[when,people.length+(people.length===1?' persona':' personas')].filter(Boolean).join(' · ')+'. Todos están como «Asistió»: toca a quien no fue.';
+const btn=(t,on,fn,c)=>{const b=el('button',t,c);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=fn;return b;};
+function tile(i){
+ const [,name]=people[i],m=st.m[i],no=m.s==='no',box=el('div',null,'t '+(no?m.a?'av':'no':'si'));box.id='p'+i;
+ const redo=focus=>{save();const n=tile(i);$('p'+i).replaceWith(n);total();(focus?n.querySelector(focus):null)?.focus();};
+ const n=el('button',null,'n');n.type='button';n.append(el('span',no?m.a?'🟡':'🔴':'🟢'),el('i',(i+1)+'.'),el('b',name),el('small',no?'No asistió':'Asistió'));n.setAttribute('aria-label',name+': '+(no?'no asistió':'asistió')+'. Tocar para cambiar');n.onclick=()=>{m.s=no?'si':'no';redo('.n');};box.append(n);
+ if(no){const o=el('div',null,'o');o.append(btn('No avisó',!m.a,()=>{m.a=false;redo('.o button');}),btn('Avisó',m.a,()=>{m.a=true;redo('.o button:nth-child(2)');}),btn('⇄ Cambio',m.c,()=>{m.c=!m.c;redo(m.c?'input':'.c');},'c'));box.append(o);
+  if(m.c){const l=el('label','¿Quién vino en su lugar? Nombre y apellido, o apodo'),f=el('input');f.maxLength=60;f.value=m.w;f.autocomplete='off';f.oninput=()=>{m.w=f.value;save();};l.append(f);box.append(l);}}
+ return box;
+}
+$('list').replaceChildren(...people.map((_,i)=>tile(i)));
+function extras(focus){$('extra').replaceChildren(...st.x.map((v,i)=>{const l=el('label','Vino sin estar en la lista: nombre y apellido, o apodo'),f=el('input');f.maxLength=60;f.value=v;f.autocomplete='off';f.oninput=()=>{st.x[i]=f.value;save();};l.append(f);return l;}));if(focus)$('extra').lastChild?.querySelector('input').focus();}
+extras();$('add').onclick=()=>{if(st.x.length<20)st.x.push('');extras(true);save();};
+$('me').value=st.me;$('me').oninput=()=>{st.me=$('me').value;save();};
+function total(){const no=st.m.filter(m=>m.s==='no').length;$('sum').textContent='Asistieron '+(people.length-no)+' · No asistieron '+no;}
+total();$('end').hidden=$('foot').hidden=false;
+$('go').onclick=()=>{
+ const lack=st.m.findIndex(m=>m.s==='no'&&m.c&&!clean(m.w));if(lack>=0){const f=$('p'+lack).querySelector('input');f.placeholder='Escribe quién vino, o quita «Cambio»';f.scrollIntoView({block:'center'});f.focus();return;}
+ const lines=people.map(([code,name],i)=>{const m=st.m[i],no=m.s==='no';return [code?'FNX-'+String(code).padStart(3,'0'):clean(name),no?m.a?'avisó':'no avisó':'asistió',no&&m.c?'cambio: '+clean(m.w):''].filter(Boolean).join(' · ');});
+ for(const v of st.x)if(clean(v))lines.push('Además vino: '+clean(v));
+ const u=new URL('https://docs.google.com/forms/'+path+'/viewform');u.searchParams.set('usp','pp_url');u.searchParams.set('entry.'+q[0],[ev,clean(title),String(date).split('-').reverse().slice(0,2).join('-')].filter(Boolean).join(' · '));u.searchParams.set('entry.'+q[1],lines.join('\n'));u.searchParams.set('entry.'+q[2],clean(st.me)||'Sin nombre');
+ location.href=u.href;
+};
+})();
+</script>
+</body>
+</html>
